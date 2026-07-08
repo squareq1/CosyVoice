@@ -42,7 +42,14 @@ def read_json_lists(list_file):
 
 
 def load_wav(wav, target_sr, min_sr=16000):
-    speech, sample_rate = torchaudio.load(wav, backend='soundfile')
+    if isinstance(wav, tuple) and len(wav) == 2:
+        speech, sample_rate = wav
+        if not isinstance(speech, torch.Tensor):
+            speech = torch.as_tensor(speech)
+        if speech.dim() == 1:
+            speech = speech.unsqueeze(0)
+    else:
+        speech, sample_rate = torchaudio.load(wav, backend='soundfile')
     speech = speech.mean(dim=0, keepdim=True)
     if sample_rate != target_sr:
         assert sample_rate >= min_sr, 'wav sample rate {} must be greater than {}'.format(sample_rate, target_sr)
