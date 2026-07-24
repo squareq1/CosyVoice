@@ -182,6 +182,41 @@ python3 webui.py --port 50000 --model_dir pretrained_models/CosyVoice-300M
 
 For advanced users, we have provided training and inference scripts in `examples/libritts`.
 
+#### Start HTTP / gRPC service
+
+If you want to start the inference service directly from the current workspace, use the following commands.
+
+The HTTP service exposes the custom `/tts` endpoint and supports `pcm`, `wav`, `mp3`, and `aac` output.
+
+``` sh
+cd /path/to/CosyVoice
+source .venv/bin/activate
+
+# FastAPI HTTP service
+python runtime/python/fastapi/server.py \
+  --port 50100 \
+  --model_dir /path/to/Fun-CosyVoice3-0___5B-2512
+
+# Example request
+curl -G "http://127.0.0.1:50100/tts" \
+  --data-urlencode "tts_text=你好，这是启动后的测试。" \
+  --data-urlencode "format=mp3" \
+  --data-urlencode "stream=false" \
+  -o /tmp/test.mp3
+```
+
+If you want to use gRPC instead:
+
+``` sh
+cd /path/to/CosyVoice
+source .venv/bin/activate
+
+python runtime/python/grpc/server.py \
+  --port 50099 \
+  --max_conc 8 \
+  --model_dir /path/to/Fun-CosyVoice3-0___5B-2512
+```
+
 #### Build for deployment
 
 Optionally, if you want service deployment,
@@ -198,6 +233,28 @@ cd grpc && python3 client.py --port 50000 --mode <sft|zero_shot|cross_lingual|in
 docker run -d --runtime=nvidia -p 50000:50000 cosyvoice:v1.0 /bin/bash -c "cd /opt/CosyVoice/CosyVoice/runtime/python/fastapi && python3 server.py --port 50000 --model_dir iic/CosyVoice-300M && sleep infinity"
 cd fastapi && python3 client.py --port 50000 --mode <sft|zero_shot|cross_lingual|instruct>
 ```
+
+If you want to run the current local checkout directly in Docker, mount the workspace and model directory explicitly:
+
+``` sh
+# FastAPI HTTP service with the current local code checkout
+docker run --rm --gpus all \
+  -p 50100:50100 \
+  -v /path/to/CosyVoice:/opt/CosyVoice/CosyVoice \
+  -v /path/to/Fun-CosyVoice3-0___5B-2512:/models/Fun-CosyVoice3-0___5B-2512:ro \
+  cosyvoice:v1.0 \
+  /bin/bash -lc "cd /opt/CosyVoice/CosyVoice && python3 runtime/python/fastapi/server.py --port 50100 --model_dir /models/Fun-CosyVoice3-0___5B-2512"
+
+# gRPC service with the current local code checkout
+docker run --rm --gpus all \
+  -p 50099:50099 \
+  -v /path/to/CosyVoice:/opt/CosyVoice/CosyVoice \
+  -v /path/to/Fun-CosyVoice3-0___5B-2512:/models/Fun-CosyVoice3-0___5B-2512:ro \
+  cosyvoice:v1.0 \
+  /bin/bash -lc "cd /opt/CosyVoice/CosyVoice && python3 runtime/python/grpc/server.py --port 50099 --max_conc 8 --model_dir /models/Fun-CosyVoice3-0___5B-2512"
+```
+
+The mounted-workspace form is recommended when you want Docker to run the current local `runtime/python/fastapi/server.py` implementation, including the `/tts` endpoint and its current default prompt configuration.
 
 #### Using Nvidia TensorRT-LLM for deployment
 
